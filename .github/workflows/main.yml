@@ -75,28 +75,40 @@ jobs:
           tag: Auto-${{ github.run_number }}
           body: Build with GitHub Action workflow
           token: ${{ secrets.TOKEN }}
-  # build-and-release-android:
-  #   name: Build Android App
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v1
-  #     - uses: actions/setup-java@v1
-  #       with:
-  #         java-version: '12.x'
-  #     - uses: subosito/flutter-action@v1
-  #       with:
-  #         flutter-version: '3.35.4'
-  #     - run: flutter pub get
-  #     # - run: flutter test                      // lmao. Tests? Who needs it?
-  #     - run: flutter build apk --split-per-abi
-  #     - name: Push to Releases
-  #       uses: ncipollo/release-action@v1
-  #       with:
-  #         prerelease: true
-  #         allowUpdates: true
-  #         replacesArtifacts: false
-  #         discussionCategory: autobuilded-releases
-  #         artifacts: "build/app/outputs/flutter-apk/*"
-  #         tag: Auto-${{ github.run_number }}
-  #         body: Build with GitHub Action workflow
-  #         token: ${{ secrets.TOKEN }}
+  build-and-release-android:
+    name: Build Android App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - uses: actions/setup-java@v1
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v1
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.4'
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
+      - name: Write key.properties
+        run: |
+          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > android/key.properties
+          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
+          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
+          echo "storeFile=upload-keystore.jks" >> android/key.properties
+      - name: Install project dependencies
+        run: flutter pub get
+      - name: Build artifacts
+        run: flutter build apk --release --split-per-abi
+      - name: Push to Releases
+        uses: ncipollo/release-action@v1
+        with:
+          prerelease: true
+          allowUpdates: true
+          replacesArtifacts: false
+          discussionCategory: autobuilded-releases
+          artifacts: "build/app/outputs/flutter-apk/*"
+          tag: Auto-${{ github.run_number }}
+          body: Build with GitHub Action workflow
+          token: ${{ secrets.TOKEN }}
